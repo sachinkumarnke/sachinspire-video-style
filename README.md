@@ -18,3 +18,10 @@ Roz wale video (YouTube, Facebook, Instagram) ka realistic style, skills aur sam
 
 ## Roz ka kaam
 Har din jo video bane, uski spec `specs/YYYY-MM-DD-<topic>.md` me dalo aur sample frame/video `samples/` me.
+
+## Sample
+
+![Realistic sample](samples/sample.svg)
+
+Sample video: gorila film plan 1-4 (13 second). Pura 30 second film ban raha hai.
+Roz wale video isi realistic type me banege.
