@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;overflow:hidden;background:#87a8c8}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H);document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,W/H,0.1,400);
+scene.add(new THREE.HemisphereLight(0xbdd4ee,0x44506a,1.15));
+const sun=new THREE.DirectionalLight(0xffc46b,2.6);sun.position.set(-18,26,-10);scene.add(sun);
+
+// Palette: giant ORANGE, tower RED, baby BLUE, city GRAY (+ water/sky/trees/ball/boat accents)
+const ORANGE=0xf2761d, RED=0xc22e22, BLUE=0x2470e0, GRAY=0x8b9096, DGRAY=0x5d646c,
+      GREEN=0x3f7d3a, YELLOW=0xf2c41c, SKIN=0x6b4a33, DARK=0x2c2f36, SAND=0xd9c49a, WATER=0x3d6e96;
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:0.92});
+function box(parent,w,h,d,c,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);parent.add(m);return m;}
+function sph(parent,r,c,x=0,y=0,z=0,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
+function cyl(parent,r1,r2,h,c,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,14),mat(c));m.position.set(x,y,z);parent.add(m);return m;}
+function cone(parent,r,h,c,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,10),mat(c));m.position.set(x,y,z);parent.add(m);return m;}
+function plane(parent,w,d,c,x=0,y=0,z=0){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat(c));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);parent.add(m);return m;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+
+function trees(parent,n,spread,yBase,scale=1){
+  const g=new THREE.Group();parent.add(g);
+  for(let i=0;i<n;i++){const x=(rnd()-0.5)*spread,z=(rnd()-0.5)*spread*0.7;
+    cyl(g,0.09*scale,0.12*scale,0.7*scale,SKIN,x,yBase+0.3*scale,z);
+    cone(g,0.55*scale,1.5*scale,GREEN,x,yBase+1.3*scale,z);}
+  return g;
+}
+function person(parent,c,x,y,z,s=1){
+  const p=new THREE.Group();p.position.set(x,y,z);p.scale.setScalar(s);parent.add(p);
+  box(p,0.42,0.75,0.28,c,0,0.95,0);
+  sph(p,0.19,SKIN,0,1.55,0);
+  const l1=box(p,0.16,0.65,0.16,DARK,-0.12,0.35,0),l2=box(p,0.16,0.65,0.16,DARK,0.12,0.35,0);
+  const a1=box(p,0.13,0.6,0.13,c,-0.3,1.0,0),a2=box(p,0.13,0.6,0.13,c,0.3,1.0,0);
+  p.userData={l1,l2,a1,a2};return p;
+}
+function runPose(p,t,ph=0){const s=Math.sin(t*10+ph);
+  p.userData.l1.rotation.x=s*0.85;p.userData.l2.rotation.x=-s*0.85;
+  p.userData.a1.rotation.x=-s*0.7;p.userData.a2.rotation.x=s*0.7;
+  p.position.y=Math.abs(Math.cos(t*10+ph))*0.09;}
+// Standing giant (orange), origin at feet, ~14 units tall
+function giant(parent,s=1){
+  const g=new THREE.Group();g.scale.setScalar(s);parent.add(g);
+  const legL=cyl(g,0.85,1.05,5.2,ORANGE,-1.5,2.6,0),legR=cyl(g,0.85,1.05,5.2,ORANGE,1.5,2.6,0);
+  const torso=sph(g,3.1,ORANGE,0,7.6,0,1.15,1.25,0.85);
+  const armL=cyl(g,0.75,0.95,6.4,ORANGE,-3.9,7.2,0),armR=cyl(g,0.75,0.95,6.4,ORANGE,3.9,7.2,0);
+  sph(g,1.05,ORANGE,-3.9,3.9,0);sph(g,1.05,ORANGE,3.9,3.9,0); // fists
+  const head=sph(g,1.9,ORANGE,0,12.3,0,0.95,1.05,0.95);
+  const back=trees(g,9,4.6,10.2,0.9);
+  g.userData={legL,legR,torso,armL,armR,head,back};
+  return g;
+}
+function baby(parent,s=1){
+  const b=new THREE.Group();b.scale.setScalar(s);parent.add(b);
+  sph(b,0.55,BLUE,0,0.55,0,1,1.1,0.9);
+  const head=sph(b,0.48,BLUE,0,1.45,0);
+  sph(b,0.09,0xffb52e,-0.17,1.52,0.42);sph(b,0.09,0xffb52e,0.17,1.52,0.42);
+  cyl(b,0.14,0.17,0.8,BLUE,-0.62,0.65,0.1).rotation.z=0.5;
+  cyl(b,0.14,0.17,0.8,BLUE,0.62,0.65,0.1).rotation.z=-0.5;
+  cone(b,0.16,0.4,GREEN,0,1.98,0);
+  b.userData={head};return b;
+}
+function buildings(parent,n,area,hMax=10){
+  const list=[];
+  for(let i=0;i<n;i++){const h=3+rnd()*hMax;
+    const b=box(parent,3+rnd()*3,h,3+rnd()*3,i%3?GRAY:DGRAY,(rnd()-0.5)*area,h/2,(rnd()-0.5)*area);
+    list.push(b);}
+  return list;
+}
+
+const shots=[];
+function newShot(bg,fogNear=60,fogFar=220){const g=new THREE.Group();g.visible=false;scene.add(g);
+  shots.push({g,bg,fogNear,fogFar});return g;}
+
+/* ---------- SHOT 1: boat, hill stands up (0-4) ---------- */
+const s1=newShot(0x9fc0dc);
+{
+  plane(s1,220,160,WATER,0,0,-40);
+  plane(s1,220,26,SAND,0,0.15,-52);                       // beach
+  for(let i=0;i<16;i++){const h=4+rnd()*7;box(s1,5,h,5,i%3?GRAY:DGRAY,-38+i*5.2,h/2,-66-rnd()*6);} // city
+  cone(s1,17,15,GREEN,-42,7.5,-84);cone(s1,20,18,GREEN,44,9,-88); // side hills
+  // boat + fisherman left foreground
+  const boat=new THREE.Group();boat.position.set(-4.6,0,7);s1.add(boat);
+  box(boat,3.4,0.7,1.5,YELLOW,0,0.35,0);box(boat,0.5,0.9,1.5,YELLOW,1.8,0.55,0);
+  const fisher=person(boat,DARK,-0.7,0.7,0,1.15);
+  cyl(boat,0.55,0.6,0.1,SAND,-0.7,2.62,0);               // straw hat
+  s1.userData.boat=boat;
+  // hill that becomes giant (back to camera)
+  const hill=new THREE.Group();hill.position.set(1,0,-58);s1.add(hill);
+  const mound=sph(hill,11,GREEN,0,1.5,0,1.25,0.62,1);
+  const g=giant(hill,1.55);g.rotation.y=Math.PI;g.position.y=-16;
+  trees(hill,14,15,6.4,1.7);
+  const birds=[];
+  for(let i=0;i<14;i++){const b=cone(s1,0.22,0.8,DARK,0,0,0);b.rotation.z=Math.PI/2;
+    b.userData={a:rnd()*6.28,r:4+rnd()*7,h:9+rnd()*5};birds.push(b);}
+  s1.userData.hill=hill;s1.userData.mound=mound;s1.userData.giant=g;s1.userData.birds=birds;
+}
+/* ---------- SHOT 2: narrow street, ball (4-6.8) ---------- */
+const s2=newShot(0xa8c4de);
+{
+  plane(s2,30,90,DGRAY,0,0,-25);
+  for(let i=0;i<7;i++){const z=6-i*8;
+    box(s2,6,5+rnd()*3,7,i%2?GRAY:DGRAY,-6.5,3,z);
+    box(s2,6,5+rnd()*3,7,i%2?DGRAY:GRAY,6.5,3,z-3);
+    const wire=cyl(s2,0.03,0.03,13,DARK,0,6.4,z-2);wire.rotation.z=Math.PI/2;}
+  plane(s2,120,40,WATER,0,-0.4,-78);                     // sea at bottom
+  const ball=sph(s2,0.42,YELLOW,2.6,0.42,4.5);
+  const g=giant(s2,2.3);g.position.set(-16,0,-42);g.rotation.y=Math.PI/2;
+  s2.userData={ball,giant:g};
+}
+/* ---------- SHOT 3: goal net, hand slam (6.8-9.8) ---------- */
+const s3=newShot(0xa8c4de);
+{
+  plane(s3,90,90,0x9a7c55,0,0,-25);                       // dirt field
+  // goal frame + net in foreground
+  cyl(s3,0.09,0.09,3.4,GRAY,-3.6,1.7,3);cyl(s3,0.09,0.09,3.4,GRAY,3.6,1.7,3);
+  const bar=cyl(s3,0.09,0.09,7.3,GRAY,0,3.4,3);bar.rotation.z=Math.PI/2;
+  const net=new THREE.Mesh(new THREE.PlaneGeometry(7.2,3.4,18,8),
+    new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:0.35}));
+  net.position.set(0,1.7,3);s3.add(net);
+  for(let i=0;i<8;i++){const h=4+rnd()*6;box(s3,6,h,6,GRAY,-26+i*7.5,h/2,-52);}
+  const players=[];
+  for(let i=0;i<7;i++){const p=person(s3,i%2?DGRAY:GRAY,-6+i*2,0,-26-rnd()*6,1.1);
+    p.userData.x0=p.position.x;p.userData.z0=p.position.z;players.push(p);}
+  // giant hand from above
+  const hand=new THREE.Group();hand.position.set(0,26,-21);s3.add(hand);
+  box(hand,7.5,1.6,8.5,ORANGE,0,0,0);
+  for(let i=0;i<4;i++){const f=cyl(hand,0.75,0.85,4.6,ORANGE,-2.7+i*1.8,-0.2,6);f.rotation.x=Math.PI/2;}
+  const thumb=cyl(hand,0.8,0.9,3.6,ORANGE,4.6,-0.2,2.4);thumb.rotation.z=1.1;thumb.rotation.x=0.7;
+  cyl(hand,1.7,2.0,16,ORANGE,0,8.5,-2);                   // forearm up out of frame
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1,0.55,10,40),
+    new THREE.MeshStandardMaterial({color:0xcbb99a,transparent:true,opacity:0}));
+  ring.rotation.x=Math.PI/2;ring.position.set(0,0.5,-22);s3.add(ring);
+  const pole=cyl(s3,0.12,0.14,7,DGRAY,9,3.5,-20);
+  s3.userData={players,hand,ring,pole};
+}
+/* ---------- SHOT 4: avenue, red tower (9.8-13.3) ---------- */
+const s4=newShot(0x93b2d2);
+{
+  plane(s4,18,90,0x46536a,0,0,-25);                       // wet avenue
+  for(let i=0;i<9;i++){const z=8-i*8,h1=8+rnd()*6,h2=8+rnd()*6;
+    box(s4,6,h1,7,i%2?GRAY:DGRAY,-9.5,h1/2,z);
+    if(i!==2&&i!==3)box(s4,6,h2,7,i%2?DGRAY:GRAY,9.5,h2/2,z-3);}
+  const g=giant(s4,1.9);g.position.set(-5.2,0,-13);
+  // red tower from blocks
+  const tower=new THREE.Group();tower.position.set(7.4,0,-19);s4.add(tower);
+  const blocks=[];
+  for(let lvl=0;lvl<13;lvl++)for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+    const m=box(tower,1.9,1.25,1.9,RED,(a-0.5)*1.95,0.65+lvl*1.28,(b-0.5)*1.95);
+    m.userData={lvl,sd:(lvl*13+a*7+b*29)%17};blocks.push(m);}
+  const people=[];
+  for(let i=0;i<9;i++){const p=person(s4,i%2?DGRAY:GRAY,(i%5-2)*1.6,0,-20+i*2.4,1.05);
+    p.userData={...p.userData,x0:p.position.x,z0:p.position.z,sp:6+(i%3)};people.push(p);}
+  const dust=new THREE.Mesh(new THREE.PlaneGeometry(30,16),
+    new THREE.MeshStandardMaterial({color:0xcbb99a,transparent:true,opacity:0}));
+  dust.position.set(0,6,-14);s4.add(dust);
+  s4.userData={giant:g,tower,blocks,people,dust};
+}
+/* ---------- SHOT 5: top-down aerial (13.3-17) ---------- */
+const s5=newShot(0xa8c4de);
+{
+  plane(s5,160,220,DGRAY,0,0,-40);
+  const roofs=[];
+  for(let i=0;i<70;i++){const x=(rnd()-0.5)*90,z=30-rnd()*150;
+    if(Math.abs(x)<9)continue;
+    const h=4+rnd()*8;const b=box(s5,6+rnd()*4,h,6+rnd()*4,i%3?GRAY:DGRAY,x,h/2,z);
+    b.userData={x,z};roofs.push(b);}
+  // roofs flanking the path (get torn)
+  const torn=[];
+  for(let i=0;i<10;i++){const side=i%2?1:-1;const h=6+rnd()*4;
+    const b=box(s5,7,h,7,GRAY,side*8.5,h/2,14-i*13);b.userData={z:14-i*13,side};torn.push(b);}
+  const corridor=plane(s5,11,150,0xcbb99a,0,0.25,10);
+  corridor.material.transparent=true;corridor.material.opacity=0.55;
+  const wall=box(s5,90,11,3,GRAY,0,5.5,-118);             // long concrete wall ahead
+  // giant on all fours, walking toward -z
+  const g=new THREE.Group();s5.add(g);
+  const torso=sph(g,4.4,ORANGE,0,6.4,0,1.15,0.95,1.5);
+  sph(g,2.2,ORANGE,0,5.6,-7.6);
+  trees(g,10,6,10,1.1);
+  const limbs=[];
+  [[-3.6,-4.6],[3.6,-4.6],[-3.6,4.8],[3.6,4.8]].forEach(([x,z],i)=>{
+    const l=cyl(g,1.05,1.25,6.6,ORANGE,x,3.3,z);l.userData={ph:i%2?0:Math.PI};limbs.push(l);
+    sph(g,1.35,ORANGE,x,0.7,z-0.6);});
+  s5.userData={giant:g,limbs,roofs,torn,wall,corridor};
+}
+/* ---------- SHOT 6: between legs, baby at wall (17-21) ---------- */
+const s6=newShot(0x9db8d4);
+{
+  plane(s6,70,90,DGRAY,0,0,-25);
+  for(let i=0;i<26;i++)box(s6,0.8+rnd()*1.6,0.5+rnd(),0.8+rnd()*1.6,i%2?GRAY:DGRAY,(rnd()-0.5)*22,0.3,6-rnd()*40);
+  // giant legs as columns L/R, body cropped by top
+  const legL=cyl(s6,1.7,2.1,26,ORANGE,-4.6,13,2),legR=cyl(s6,1.7,2.1,26,ORANGE,4.6,13,2);
+  sph(s6,2.2,ORANGE,-4.6,0.8,3.4,1,0.55,1.5);sph(s6,2.2,ORANGE,4.6,0.8,3.4,1,0.55,1.5);
+  sph(s6,6.5,ORANGE,0,25,2,1.2,0.8,0.9);                  // belly cropped top
+  // high wall with broken hole, far center
+  const wall=new THREE.Group();wall.position.set(0,0,-42);s6.add(wall);
+  box(wall,17,13,2.4,GRAY,-13.5,6.5,0);box(wall,17,13,2.4,GRAY,13.5,6.5,0);
+  box(wall,10,5.5,2.4,GRAY,0,10.2,0);
+  box(wall,2.4,3.4,2.4,DGRAY,-4.6,1.7,0.6).rotation.z=0.25;
+  box(wall,2.0,2.6,2.4,DGRAY,4.8,1.3,0.8).rotation.z=-0.3;
+  const bb=baby(s6,2.3);bb.position.set(0,0,-40.5);
+  for(let i=0;i<6;i++){const h=6+rnd()*7;box(s6,7,h,7,GRAY,-30+i*12,h/2,-58);}
+  s6.userData={baby:bb,legL,legR};
+}
+/* ---------- SHOT 7: face close-up (21-24.5) ---------- */
+const s7=newShot(0x8fb0d0);
+{
+  plane(s7,160,60,WATER,0,-9,-55);
+  cone(s7,20,17,GREEN,-46,-1,-70);cone(s7,24,20,GREEN,50,0,-76);
+  for(let i=0;i<10;i++){const h=4+rnd()*6;box(s7,6,h,6,GRAY,-34+i*7.5,h/2-8,-58);}
+  const face=new THREE.Group();face.position.set(0.6,0.4,-13);face.rotation.y=0.42;s7.add(face);
+  sph(face,5.2,ORANGE,0,0,0,0.92,1.05,0.95);              // head
+  sph(face,3.4,ORANGE,0,-2.6,1.6,1.05,0.8,0.8);           // jaw/muzzle
+  const brow=box(face,6.4,1.15,1.6,ORANGE,0,1.75,4.35);
+  const eyeL=sph(face,0.52,0xffb52e,-1.75,0.75,4.55),eyeR=sph(face,0.52,0xffb52e,1.75,0.75,4.55);
+  sph(face,0.2,DARK,-1.75,0.75,5.02);sph(face,0.2,DARK,1.75,0.75,5.02);
+  sph(face,1.15,ORANGE,0,-0.75,4.7,1.25,0.75,0.7);        // nose
+  sph(face,0.24,DARK,-0.5,-1.05,5.35);sph(face,0.24,DARK,0.5,-1.05,5.35);
+  box(face,2.6,0.28,0.4,DARK,0,-3.1,4.15);                // mouth line
+  sph(face,1.5,ORANGE,-4.9,0.4,0,0.45,0.8,0.7);sph(face,1.5,ORANGE,4.9,0.4,0,0.45,0.8,0.7); // ears
+  const moss=trees(face,8,6.4,4.6,0.85);                  // forehead/crown trees
+  s7.userData={face,brow,eyeL,eyeR,moss};
+}
+/* ---------- SHOT 8: continuous pull-back (24.5-30) ---------- */
+const s8=newShot(0xa9c2dc);
+{
+  plane(s8,240,90,WATER,0,0,86);
+  plane(s8,240,24,SAND,0,0.12,44);
+  plane(s8,240,70,DGRAY,0,0,2);
+  for(let i=0;i<42;i++){const x=(rnd()-0.5)*110,z=12+rnd()*24;
+    if(Math.abs(x)<8)continue;const h=4+rnd()*8;
+    box(s8,6+rnd()*4,h,6+rnd()*4,i%3?GRAY:DGRAY,x,h/2,z);}
+  cone(s8,19,16,GREEN,-52,8,-6);cone(s8,23,19,GREEN,56,9,-10);
+  // broken wall
+  box(s8,15,10,2.2,GRAY,-13,5,-14);box(s8,15,10,2.2,GRAY,14,5,-14);
+  box(s8,3,4,2.2,DGRAY,-5.4,2,-13).rotation.z=0.3;
+  // giant lying curled + baby at forearm
+  const g=new THREE.Group();g.position.set(2.5,0,-6);s8.add(g);
+  const torso=sph(g,5.6,ORANGE,0,6.8,0,1.25,1.0,1.0);
+  const head=sph(g,2.7,ORANGE,-6.4,4.6,2.5);
+  const arm=cyl(g,1.25,1.45,10.5,ORANGE,-3.4,1.5,5.6);arm.rotation.z=Math.PI/2;arm.rotation.y=0.25;
+  sph(g,1.7,ORANGE,1.8,1.5,6.6);
+  const leg=cyl(g,1.5,1.8,9,ORANGE,5.6,2.0,4.6);leg.rotation.z=1.15;
+  const back=trees(g,12,8.5,11.2,1.25);
+  const bb=baby(s8,1.9);bb.position.set(-1.6,0,1.8);
+  // yellow boat + fisherman (final foreground)
+  const boat=new THREE.Group();boat.position.set(-6.5,0,60);s8.add(boat);
+  box(boat,4.2,0.8,1.9,YELLOW,0,0.4,0);box(boat,0.6,1.0,1.9,YELLOW,2.2,0.65,0);
+  person(boat,DARK,-0.9,0.8,0,1.3);
+  cyl(boat,0.62,0.68,0.1,SAND,-0.9,3.0,0);
+  s8.userData={giant:g,torso,head,baby:bb,boat,back};
+}
+
+const SHOTS=[
+ {until:4.0,fov:40},{until:6.8,fov:82},{until:9.8,fov:65},{until:13.3,fov:74},
+ {until:17.0,fov:55},{until:21.0,fov:67},{until:24.5,fov:31},{until:30.01,fov:46}];
+const starts=[0,4.0,6.8,9.8,13.3,17.0,21.0,24.5];
+
+window.renderFrame=(t)=>{
+  let idx=SHOTS.findIndex(s=>t<s.until); if(idx<0)idx=7;
+  const lt=t-starts[idx];
+  shots.forEach((s,i)=>s.g.visible=i===idx);
+  const sh=shots[idx];
+  scene.background=new THREE.Color(sh.bg);
+  scene.fog=new THREE.Fog(sh.bg,sh.fogNear,sh.fogFar);
+  camera.fov=SHOTS[idx].fov;camera.updateProjectionMatrix();
+  camera.up.set(0,1,0);camera.rotation.set(0,0,0);
+  const shake=0.03;
+
+  if(idx===0){ // boat, hill stands after 1.5s
+    const u=s1.userData,k=ease((lt-1.5)/1.9);
+    u.boat.position.y=Math.sin(lt*1.6)*0.16;u.boat.rotation.z=Math.sin(lt*1.3)*0.03;
+    u.mound.scale.y=0.62*(1-k*0.75);u.mound.position.y=1.5-k*1.2;
+    u.giant.position.y=-16+k*16.4;
+    u.giant.rotation.x=(1-k)*0.55;
+    u.hill.position.y=-k*0.5;
+    for(const b of u.birds){const bk=clamp((lt-1.5)/2.2,0,1),a=b.userData.a+lt*0.55;
+      b.position.set(1+Math.cos(a)*(b.userData.r+bk*16),b.userData.h+bk*7,-58+Math.sin(a)*b.userData.r);
+      b.visible=lt>1.45;}
+    camera.position.set(0,3+Math.sin(lt*1.4)*0.14,16);
+    camera.lookAt(0.5,5.5+k*4,-58);
+  }
+  else if(idx===1){ // street, giant crosses, ball rolls, step jump
+    const u=s2.userData,k=clamp(lt/2.8,0,1);
+    u.giant.position.x=lerp(-15,15,k);
+    const step=Math.sin(lt*4.4);
+    u.giant.userData.legL.rotation.x=step*0.4;u.giant.userData.legR.rotation.x=-step*0.4;
+    u.giant.userData.armL.rotation.x=-step*0.35;u.giant.userData.armR.rotation.x=step*0.35;
+    u.giant.position.y=Math.abs(Math.sin(lt*4.4))*0.5;
+    const bk=ease((lt-1.35)/1.4);
+    u.ball.position.set(2.6-bk*1.1,0.42+Math.abs(Math.sin(bk*9))*(1-bk)*0.22,4.5+bk*7.5);
+    u.ball.rotation.x=-bk*14;
+    const jump=Math.exp(-Math.pow((lt-1.35)*5,2))*0.34+Math.exp(-Math.pow((lt-2.05)*5,2))*0.3;
+    camera.position.set(0,0.5+jump,12);camera.lookAt(0,3.2,-40);
+  }
+  else if(idx===2){ // hand slam at lt=1.2 (8.0s)
+    const u=s3.userData,slam=ease((lt-0.95)/0.28),after=clamp((lt-1.23)/0.5,0,1);
+    for(const p of u.players){const z=p.userData.z0+lt*7.5;
+      p.position.z=z;p.position.x=p.userData.x0+Math.sin(lt*2+p.userData.x0)*0.4;
+      runPose(p,lt,p.userData.x0);}
+    u.hand.position.y=lerp(27,1.1,slam*slam);
+    u.hand.position.z=-21+slam*1.5;
+    const rk=clamp((lt-1.23)/1.5,0,1);
+    u.ring.scale.setScalar(1+rk*15);u.ring.material.opacity=(1-rk)*0.75;
+    u.pole.rotation.z=after*after*1.45;u.pole.position.y=3.5-after*2.9;
+    const sh2=after<1?Math.sin(lt*46)*0.16*(1-after):0;
+    camera.position.set(Math.sin(lt*6.1)*shake+sh2,1.2+sh2*0.7,8.5);
+    camera.lookAt(0,2.6,-24);
+  }
+  else if(idx===3){ // avenue, tower collapse, dust wall
+    const u=s4.userData,hit=ease((lt-0.95)/0.3),fall=clamp((lt-1.25)/1.7,0,1);
+    const step=Math.sin(lt*3.2);
+    u.giant.position.set(-5.2+hit*3.1,Math.abs(Math.sin(lt*3.2))*0.35,-13+lt*0.9);
+    u.giant.userData.legL.rotation.x=step*0.35;u.giant.userData.legR.rotation.x=-step*0.35;
+    u.giant.userData.armR.rotation.x=step*0.3+hit*0.55;
+    u.giant.userData.armL.rotation.x=-step*0.3;
+    u.tower.rotation.z=-fall*fall*0.3;
+    for(const m of u.blocks){const{lvl,sd}=m.userData;
+      const local=clamp(fall*1.55-(lvl/13)*0.55,0,1),e=local*local;
+      m.position.y=0.65+lvl*1.28-e*lvl*1.02;
+      m.position.x=((sd%2)-0.5)*1.95+e*(1.6+(sd%5)*0.85);
+      m.position.z=(((sd>>1)%2)-0.5)*1.95+e*((sd%7)-3)*0.6;
+      m.rotation.set(e*(sd%4)*0.7,e*sd*0.35,e*(sd%3)*0.9);}
+    for(const p of u.people){p.position.z=p.userData.z0+lt*p.userData.sp;
+      p.position.x=p.userData.x0;runPose(p,lt,p.userData.x0*2);}
+    const dk=clamp((lt-2.8)/0.65,0,1);       // 12.6s dust engulfs
+    u.dust.material.opacity=dk*0.92;u.dust.position.z=lerp(-16,7,dk);
+    camera.position.set(Math.sin(lt*7.3)*shake,1.7+Math.sin(lt*9.1)*shake,8+lt*2.4);
+    camera.lookAt(-0.6,4.6,-16);
+  }
+  else if(idx===4){ // top-down aerial tracking
+    const u=s5.userData,k=lt/3.7;
+    const gz=lerp(16,-66,k);
+    u.giant.position.set(Math.sin(lt*1.1)*1.2,0,gz);
+    for(const l of u.limbs)l.rotation.x=Math.sin(lt*3.6+l.userData.ph)*0.42;
+    u.giant.position.y=Math.abs(Math.sin(lt*3.6))*0.5;
+    for(const b of u.torn){const passed=clamp((b.userData.z-gz)/10,0,1);
+      b.rotation.z=b.userData.side*passed*0.5;b.position.y=(6)*0.5-passed*1.6;}
+    u.corridor.position.z=gz+62;u.corridor.scale.y=0.25+k*0.85;
+    const h=lerp(78,46,ease(k));
+    camera.up.set(0,0,-1);
+    camera.position.set(0,h,gz+lerp(2,26,ease(k)));
+    camera.lookAt(0,0,gz-lerp(2,30,ease(k)));
+  }
+  else if(idx===5){ // between legs toward baby
+    const u=s6.userData,k=ease(lt/4);
+    u.baby.userData.head.rotation.x=-0.45-Math.sin(lt*1.8)*0.08;
+    u.baby.position.y=Math.abs(Math.sin(lt*2.2))*0.12;
+    u.legL.rotation.x=Math.sin(lt*0.9)*0.02;u.legR.rotation.x=-Math.sin(lt*0.9)*0.02;
+    camera.position.set(Math.sin(lt*5.3)*shake,1.0,lerp(13,4.5,k));
+    camera.lookAt(0,2.6,-42);
+  }
+  else if(idx===6){ // face close-up, brow relaxes, breath
+    const u=s7.userData,k=ease(lt/3.5),relax=ease((lt-0.8)/1.8);
+    u.brow.position.y=1.55+relax*0.45;u.brow.rotation.x=-0.22+relax*0.22;
+    u.face.rotation.y=0.42-relax*0.14;
+    u.face.rotation.x=0.1+relax*0.13;                       // looks down-left
+    u.face.position.y=0.4+Math.sin(lt*1.35)*0.14;           // long breath
+    u.moss.rotation.z=Math.sin(lt*1.35-0.7)*0.045;          // moss moves after breath
+    u.moss.position.y=Math.sin(lt*1.35-0.7)*0.1;
+    camera.position.set(Math.sin(lt*4.7)*0.04,0.3,lerp(4.5,1.2,k));
+    camera.lookAt(0.2,0.1,-13);
+  }
+  else{ // shot 8 continuous pull-back to boat
+    const u=s8.userData,k=ease(lt/5.5),settle=ease(lt/2.6);
+    u.torso.position.y=lerp(7.6,5.4,settle);u.torso.scale.y=lerp(1.12,0.88,settle);
+    u.head.position.y=lerp(6.2,3.9,settle);u.back.position.y=-settle*2.3;
+    u.baby.position.y=Math.abs(Math.sin(lt*2))*0.08*(1-settle);
+    u.boat.position.y=Math.sin(lt*1.5)*0.14;u.boat.rotation.z=Math.sin(lt*1.2)*0.03;
+    // camera path: close at wall -> over roofs -> beach -> boat
+    const cz=lerp(10,69,k),cy=lerp(2.2,20,Math.sin(Math.min(k*1.25,1)*Math.PI*0.72))+ (k>0.8?-(k-0.8)*38:0);
+    camera.position.set(lerp(1.5,1.8,k),Math.max(cy,3.1),cz);
+    camera.lookAt(lerp(-0.5,0.5,k),lerp(2.4,4.5,k),lerp(-4,-14,k));
+  }
+  renderer.render(scene,camera);
+};
+window.renderFrame(0);window.__ready=true;
+</script></body></html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;overflow:hidden;background:#16283f}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8fb4d8);scene.fog=new THREE.Fog(0x9db8d2,18,55);
+// 24mm lens approx: wide FOV
+const camera=new THREE.PerspectiveCamera(74,W/H,0.1,120);
+// Blue shadow street + golden sun from above
+scene.add(new THREE.HemisphereLight(0x7fa8d8,0x24344d,1.1));
+const sun=new THREE.DirectionalLight(0xffc46b,3.2);sun.position.set(6,14,2);sun.castShadow=true;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x4a6fa5,0.7);fill.position.set(-5,3,6);scene.add(fill);
+
+const mat=(c,r=0.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const box=(w,h,d,c,x,y,z,parent=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+  m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;};
+
+// Wet avenue (reflective-ish dark blue)
+const street=new THREE.Mesh(new THREE.PlaneGeometry(16,70),
+  new THREE.MeshStandardMaterial({color:0x22364f,roughness:0.25,metalness:0.55}));
+street.rotation.x=-Math.PI/2;street.receiveShadow=true;scene.add(street);
+for(let i=0;i<14;i++) box(0.18,0.02,1.6,0xd8e4f0,0,0.02,8-i*4); // lane marks
+// Buildings both sides (blue shadow)
+for(let i=0;i<9;i++){
+  const z=6-i*7,h1=7+((i*37)%6),h2=8+((i*53)%7);
+  box(5,h1,6,i%2?0x39506e:0x2e435f,-8.5,h1/2,z);
+  if(i!==2) box(5,h2,6,i%2?0x334a66:0x405a78,8.5,h2/2,z-2);
+  for(let wI=0;wI<8;wI++){ // lit windows
+    box(0.7,0.9,0.05,(wI+i)%3?0x9fc4e8:0xffd98a,-5.95,1.5+wI*1.1,z-2+(wI%3)*2);
+  }
+}
+// RED TOWER right side, built from blocks so it can collapse
+const tower=new THREE.Group();tower.position.set(7.2,0,-8);scene.add(tower);
+const blocks=[];
+for(let lvl=0;lvl<12;lvl++)for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+  const m=box(1.7,1.15,1.7,lvl%3?0xa83226:0xbf4433,(a-0.5)*1.75,0.6+lvl*1.18,(b-0.5)*1.75,tower);
+  m.userData={lvl,seed:(lvl*13+a*7+b*29)%17};
+  blocks.push(m);
+}
+// GIANT: left half, head out of frame
+const giant=new THREE.Group();giant.position.set(-4.6,0,-7);scene.add(giant);
+const skin=0x8a6a52,cloth=0x4c4238;
+const legL=box(1.5,7,1.7,cloth,-1.1,3.5,0,giant),legR=box(1.5,7,1.7,cloth,1.1,3.5,0,giant);
+const torso=box(4.6,6.5,2.6,cloth,0,10,0,giant);
+const armL=box(1.3,7.5,1.5,skin,-3.1,9.5,0,giant),armR=box(1.3,7.5,1.5,skin,3.1,9.5,0,giant);
+box(2.2,2.6,2.2,skin,0,14.6,0,giant); // head (out of frame)
+// People running past lens
+const people=[];
+for(let i=0;i<10;i++){
+  const p=new THREE.Group();
+  const c=[0xd84f35,0x2e7fb8,0xe8c832,0x3fae6a,0xe8e4da][i%5];
+  box(0.42,0.75,0.28,c,0,0.95,0,p);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,10),mat(0xc89878));head.position.y=1.55;p.add(head);
+  const l1=box(0.16,0.65,0.16,0x2a2f3a,-0.12,0.35,0,p),l2=box(0.16,0.65,0.16,0x2a2f3a,0.12,0.35,0,p);
+  p.userData={off:i*1.37,lane:(i%5-2)*1.5,speed:5.5+(i%3),l1,l2};
+  scene.add(p);people.push(p);
+}
+// Dust particles
+const dustGeo=new THREE.BufferGeometry();
+const N=900,pos=new Float32Array(N*3),seed=new Float32Array(N);
+for(let i=0;i<N;i++){seed[i]=Math.random();}
+dustGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xcbb99a,size:0.55,transparent:true,opacity:0}));
+scene.add(dust);
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+window.renderFrame=(t)=>{ // t: 0..3.5 (shot 9.8s..13.3s); impact at t=1.2 (11s)
+  // Handheld camera retreating down wet avenue, eye height
+  const shake=0.035;
+  camera.position.set(Math.sin(t*7.3)*shake,1.7+Math.sin(t*9.1)*shake,7+t*2.6);
+  camera.lookAt(0.4,3.4,-9);
+  camera.rotation.z+=Math.sin(t*5.7)*0.006;
+  // Giant walking toward camera, shoulder drifting right into tower
+  const hit=clamp((t-1.0)/0.25,0,1);
+  giant.position.z=-7+t*1.15;
+  giant.position.x=-4.6+hit*3.0;
+  const step=Math.sin(t*3.4);
+  legL.rotation.x=step*0.35;legR.rotation.x=-step*0.35;
+  armL.rotation.x=-step*0.3;armR.rotation.x=step*0.3+hit*0.5;
+  torso.rotation.z=Math.sin(t*1.7)*0.03+hit*0.06;
+  // Tower: cracks at first third, leans, collapses into blocks after impact
+  const fall=clamp((t-1.25)/1.6,0,1);
+  tower.rotation.z=-fall*fall*0.32;
+  for(const m of blocks){
+    const {lvl,seed}=m.userData;
+    const local=clamp(fall*1.5-(lvl/12)*0.55,0,1);
+    const e=local*local;
+    m.position.y=0.6+lvl*1.18-e*(lvl*0.82);
+    m.position.x=((seed%2)-0.5)*1.75+e*(1.5+(seed%5)*0.8);
+    m.position.z=(((seed>>1)%2)-0.5)*1.75+e*((seed%7)-3)*0.55;
+    m.rotation.set(e*(seed%4)*0.7,e*seed*0.35,e*(seed%3)*0.9);
+  }
+  // People running toward/past camera
+  for(const p of people){
+    const u=p.userData;
+    const z=-14+((t*u.speed+u.off*3)%26);
+    p.position.set(u.lane+Math.sin(t*2+u.off)*0.2,Math.abs(Math.sin(t*9+u.off))*0.09,z);
+    p.rotation.y=0.15;
+    u.l1.rotation.x=Math.sin(t*10+u.off)*0.8;u.l2.rotation.x=-Math.sin(t*10+u.off)*0.8;
+  }
+  // Dust wall swallows lens at the end
+  const d=clamp((t-1.5)/1.7,0,1);
+  dust.material.opacity=d*0.85;dust.material.size=0.4+d*1.5;
+  for(let i=0;i<N;i++){
+    const s=seed[i];
+    pos[i*3]=-6+s*14+Math.sin(t*2+s*40)*d*1.5;
+    pos[i*3+1]=s*7*d+((s*97)%1)*2;
+    pos[i*3+2]=-8+d*16*(0.4+s*0.6);
+  }
+  dustGeo.attributes.position.needsUpdate=true;
+  scene.fog.near=18-d*13;scene.fog.far=55-d*38;
+  renderer.render(scene,camera);
+};
+window.renderFrame(0);window.__ready=true;
+</script></body></html>
