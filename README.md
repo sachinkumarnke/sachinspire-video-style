@@ -21,7 +21,7 @@ Har din jo video bane, uski spec `specs/YYYY-MM-DD-<topic>.md` me dalo aur sampl
 
 ## Sample Video
 
-**[Sample video dekho — samples/sample.html](samples/sample.html)** (file kholo, video chalega)
+![Sample video](samples/sample-animated.svg)
 
 ### Sample details
 - **Naam:** Gorila film — realistic sample
