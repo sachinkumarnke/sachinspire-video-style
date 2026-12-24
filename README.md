@@ -40,3 +40,14 @@ Har din jo video bane, uski spec `specs/YYYY-MM-DD-<topic>.md` me dalo aur sampl
 - **Method:** skills/banco-referencias-filmes.md
 
 Roz wale video isi realistic type me banege: YouTube long + Shorts, Facebook Hindi long + Reel, Instagram reel.
+
+## Canal LABS se seekhi techniques (24 Dec 2026)
+Channel: youtube.com/@canal-labs — video banane ke tareeke, sab original use ke liye, copy kabhi nahi.
+1. C++ 2D character in 3D world (historias-em-codigo, 15 prompts, movimento graph) — free, story Shorts ke liye
+2. Three.js blockout -> realistic film spec (fichas, lens numbers, draft video model ko nahi bhejna) — free
+3. Fábrica de Shorts: Three.js + Remotion, narration ki lambai = video ki lambai — free
+4. Edit Labs AI styles: podcast cuts, layered collage, Vox explainer, archive documentary — free core
+5. Espaço em código: Three.js science Shorts, ek shabd caption, shabd-visual match check — method only
+6. Style method: reference frames -> estilo numbers -> ek frame compare -> library -> skill
+7. Critic agent 2 rounds + proof image gate render se pehle
+Pura detail: CANAL-LABS-LEARNINGS.md (PageCraft workspace)
